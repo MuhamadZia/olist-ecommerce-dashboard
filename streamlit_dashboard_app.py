@@ -3,12 +3,15 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 import pandas as pd
 from wordcloud import WordCloud
+import geobr
+import geopandas as gpd
 
 # load helper function
 from customer_domicilies import get_customer_city_ranking, get_customer_state_ranking
 from best_and_worst_product_categories import ProductCategoryRanking
 from product_category_review import ProductCategoryReview
 from helper_function import translate_samples
+from product_category_geoloc import ProductCategoryGeoloc
 
 # set style
 sns.set(style='dark')
@@ -20,6 +23,9 @@ customers_df = pd.read_csv('dataset/customers_cleaned_dataset.csv')
 order_items_df = pd.read_csv('dataset/order_items_purchase_time_dataset.csv')
 products_df = pd.read_csv('dataset/products_cleaned_dataset.csv')
 order_reviews_df = pd.read_csv('dataset/order_reviews_cleaned_dataset.csv')
+orders_df = pd.read_csv('dataset/orders_cleaned_dataset.csv')
+geolocation_cleaned_df = pd.read_csv('dataset/geolocation_cleaned_dataset.csv')
+
 
 # set filter
 min_date = order_items_df['order_purchase_timestamp'].min()
@@ -44,6 +50,7 @@ order_items_filtered_df = order_items_df.loc[
 # load class
 product_category_ranking = ProductCategoryRanking(order_items_filtered_df, products_df)
 product_category_review = ProductCategoryReview(order_items_filtered_df, products_df, order_reviews_df)
+product_category_geoloc = ProductCategoryGeoloc(order_items_filtered_df, products_df, customers_df, geolocation_cleaned_df, orders_df)
 
 # create dataframe
 product_category_ranking_df = product_category_ranking.get_product_category_orders()
@@ -139,87 +146,78 @@ ax[1].tick_params(axis='y', labelsize=25)
 
 st.pyplot(fig)
 
-st.subheader('Customer Reviews')
+st.subheader('Distribution Product Categories In States')
+# Ambil peta resmi brazil level negara bagian
+year_end_str = end_date.year
+brazil_map = geobr.read_state(year=year_end_str)
 
-st.write('''
-  Customer reviews menggunakan skewness untuk melihat kecenderungan reviews ke dalam kategori positif, negatif, atau netral jika data cukup.
-  Word cloud menggunakan samples karena comment perlu diterjemahkan ke bahasa inggris. Agar samples bisa menggambarkan populasi, jumlah samples dicari dengan Rumus Slovin.
-  Hasil word cloud bisa beragam karena samples diambil secara random.
-''')
+# Gabungkan peta dan hasil analisis data
+product_category_state_df = product_category_geoloc.get_best_seller_per_state()
+product_category_state_map = brazil_map.merge(product_category_state_df, left_on='abbrev_state', right_on='customer_state')
 
+# plot
+fig, ax = plt.subplots(figsize=(12,10))
 
-def convert_skew_to_status(skew):
-    if pd.isna(skew):
-        return 'Tidak Cukup Data'
+brazil_map.plot(ax=ax, color='lightgray')
 
-    if skew < 0:
-        status_sentimen = "Cenderung Positif"
-    elif skew > 0:
-        status_sentimen = "Cenderung Negatif"
-    else:
-        status_sentimen = "Simetris / Netral"
-
-    return status_sentimen
-
-
-def plot_wordcloud(words: str, colormap: str):
-    wordcloud = WordCloud(
-        width=800, height=400, max_font_size=160, margin=0,
-        background_color="white", colormap=colormap
-    ).generate(words)
-    fig, ax = plt.subplots()
-    ax.imshow(wordcloud, interpolation='bilinear')
-    ax.axis('off')
-    ax.margins(x=0, y=0)
-    st.pyplot(fig)
-
-
-st.markdown(f"#### Best Seller: {best_seller}")
-
-st.metric(
-    f"Skewness Rating ({convert_skew_to_status(best_seller_tendency)})",
-    format="%.2f",
-    value=(best_seller_tendency)
+product_category_state_map.plot(
+    ax=ax,
+    column='product_category_name',
+    categorical=True, 
+    legend=True,
+    cmap='Set2', # Palet warna soft yang kontras
+    linewidth=0.8,
+    edgecolor='#4d4d4d',
+    legend_kwds={'title': "Kategori Terlaris per State", 'loc': 'lower left', 'fontsize': 10}
 )
 
-col1, col2 = st.columns(2)
-positive_reviews_best_sellers_en = translate_samples(positive_reviews_best_sellers)
-negative_reviews_best_sellers_en = translate_samples(negative_reviews_best_sellers)
+# Menambahkan kode state di atas peta
+for idx, row in brazil_map.iterrows():
+  # hitung titik koordinat tengah
+  centroid = row['geometry'].centroid
 
-with col1:
-    st.markdown('##### Positive Reviews')
+  # ambil kode state
+  state_code = row['abbrev_state']
 
-    words = ' '.join(positive_reviews_best_sellers_en)
-    plot_wordcloud(words, 'Greens')
+  # Tulis teks di atas peta menggunakan koordinat centroid
+  ax.annotate(
+      text=state_code, 
+      xy=(centroid.x, centroid.y), 
+      horizontalalignment='center', 
+      verticalalignment='center',
+      fontsize=9, 
+      fontweight='bold',
+      color='#333333' # Warna teks abu-abu gelap agar kontras
+  )  
 
-with col2:
-    st.markdown('##### Negative Reviews')
+# Kustomisasi tampilan teks dan layout grid peta
+plt.title("Tren Geografis: Kategori Produk Paling Dominan di Brazil", fontsize=14, fontweight='bold', pad=20)
+ax.axis('off') 
 
-    words = ' '.join(negative_reviews_best_sellers_en)
-    plot_wordcloud(words, 'Reds')
+plt.tight_layout()
 
-st.markdown(f"#### Worst Seller: {worst_seller}")
+st.pyplot(fig)
 
-st.metric(
-    f"Skewness Rating ({convert_skew_to_status(worst_seller_tendency)})",
-    format="%.2f",
-    value=(worst_seller_tendency)
+# distribusi product category in states
+product_category_distribution_df = product_category_geoloc.get_top_distribution(10)
+
+fig, ax = plt.subplots(figsize=(12,10))
+
+sns.barplot(
+    y=product_category_distribution_df.index,
+    x=product_category_distribution_df.values,
+    color='lightgray'
 )
 
-col3, col4 = st.columns(2)
-positive_reviews_worst_sellers_en = translate_samples(positive_reviews_worst_sellers)
-negative_reviews_worst_sellers_en = translate_samples(negative_reviews_worst_sellers)
+ax.patches[0].set_facecolor('blue')
+ax.patches[0].set_edgecolor('blue')
 
-with col3:
-    st.markdown('##### Positive Reviews')
+ax.set_title(f'Distribution Percentage', fontsize=35)
+ax.set_ylabel('Product Category', fontsize=25)
+ax.set_xlabel('Percent (%)', fontsize=25)
+ax.tick_params(axis='x', labelsize=30)
+ax.tick_params(axis='y', labelsize=25)
 
-    words = ' '.join(positive_reviews_worst_sellers_en)
-    plot_wordcloud(words, 'Greens')
-
-with col4:
-    st.markdown('##### Negative Reviews')
-
-    words = ' '.join(negative_reviews_worst_sellers_en)
-    plot_wordcloud(words, 'Reds')
+st.pyplot(fig)
 
 st.caption('Copyright © Zia Pratama 2026')
