@@ -2,19 +2,16 @@ import streamlit as st
 import seaborn as sns
 import matplotlib.pyplot as plt
 import pandas as pd
-from wordcloud import WordCloud
 import geobr
-import geopandas as gpd
+# import geopandas as gpd # call this in background when use geobr
 
-# load helper function
 from customer_domicilies import get_customer_city_ranking, get_customer_state_ranking
 from best_and_worst_product_categories import ProductCategoryRanking
 from product_category_review import ProductCategoryReview
-from helper_function import translate_samples
 from product_category_geoloc import ProductCategoryGeoloc
 
 # set style
-sns.set(style='dark')
+# sns.set(style='dark')
 
 # load cleaned dataset
 # NOTE: taruh file-file csv berikut di dalam folder "dataset/" yang sejajar
@@ -146,7 +143,7 @@ ax[1].tick_params(axis='y', labelsize=25)
 
 st.pyplot(fig)
 
-st.subheader('Distribution Product Categories In States')
+st.subheader('Product Categories In States Distribution')
 # Ambil peta resmi brazil level negara bagian
 year_end_str = end_date.year
 brazil_map = geobr.read_state(year=year_end_str)
@@ -168,7 +165,7 @@ product_category_state_map.plot(
     cmap='Set2', # Palet warna soft yang kontras
     linewidth=0.8,
     edgecolor='#4d4d4d',
-    legend_kwds={'title': "Kategori Terlaris per State", 'loc': 'lower left', 'fontsize': 10}
+    legend_kwds={'title': "Best Selling Category per State", 'loc': 'lower left', 'fontsize': 10}
 )
 
 # Menambahkan kode state di atas peta
@@ -191,7 +188,7 @@ for idx, row in brazil_map.iterrows():
   )  
 
 # Kustomisasi tampilan teks dan layout grid peta
-plt.title("Tren Geografis: Kategori Produk Paling Dominan di Brazil", fontsize=14, fontweight='bold', pad=20)
+plt.title("Geographic Trends: Most Dominant Product Categories in Brazil", fontsize=14, fontweight='bold', pad=20)
 ax.axis('off') 
 
 plt.tight_layout()
@@ -212,7 +209,7 @@ sns.barplot(
 ax.patches[0].set_facecolor('blue')
 ax.patches[0].set_edgecolor('blue')
 
-ax.set_title(f'Distribution Percentage', fontsize=35)
+ax.set_title(f'Percentage Distribution (Top 10)', fontsize=35)
 ax.set_ylabel('Product Category', fontsize=25)
 ax.set_xlabel('Percent (%)', fontsize=25)
 ax.tick_params(axis='x', labelsize=30)
