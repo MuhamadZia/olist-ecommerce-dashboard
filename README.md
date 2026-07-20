@@ -1,9 +1,6 @@
-# Olist E-commerce Dashboard (Local, tanpa ngrok)
+# Olist E-commerce Dashboard
 
-Dashboard Streamlit ini adalah hasil konversi dari notebook Google Colab.
-Semua kode ngrok (`pyngrok`, `run_streamlit()`, token Colab) sudah dihapus
-karena untuk menjalankan Streamlit secara lokal kita tidak butuh tunnel apa pun —
-Streamlit sudah otomatis membuka server di `http://localhost:8501`.
+Dashboard Streamlit ini adalah hasil dari analisis data saya untuk Olist Ecommerce (https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce). Dashboard ini menunjukan product category trending terhadap customer geolocation secara local (state) maupun global. Tujuan dashboard ini adalah untuk mengetahui tindakan bisnis yang lebih optimal untuk state tertentu maupun global.
 
 ## Struktur folder
 
@@ -56,8 +53,6 @@ streamlit_dashboard/
 
 ## Catatan
 
-- Fitur word cloud butuh koneksi internet karena memakai `deep-translator`
-  (Google Translate) untuk menerjemahkan review ke bahasa Inggris.
 - Kalau port 8501 sudah dipakai proses lain, jalankan dengan port berbeda:
   ```bash
   streamlit run streamlit_dashboard_app.py --server.port 8502
